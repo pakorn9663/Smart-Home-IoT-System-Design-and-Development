@@ -1,0 +1,45 @@
+services:
+  mqtt:
+    image: eclipse-mosquitto:2.0.22
+    restart: unless-stopped
+    ports: ["1883:1883"]
+    volumes:
+      - ./mqtt/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mqtt/password_file:/mosquitto/config/password_file:ro
+      - ./mqtt/acl:/mosquitto/config/acl:ro
+      - mqtt-data:/mosquitto/data
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_pub -h localhost -u smarthome -P $$MQTT_PASSWORD -t smarthome/health -m ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    environment:
+      MQTT_PASSWORD: ${MQTT_PASSWORD}
+
+  database:
+    image: mongo:8.2.1
+    restart: unless-stopped
+    volumes: ["mongo-data:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  application:
+    build: .
+    restart: unless-stopped
+    ports: ["8000:8000"]
+    environment:
+      MQTT_HOST: mqtt
+      MQTT_PORT: 1883
+      MQTT_USERNAME: smarthome
+      MQTT_PASSWORD: ${MQTT_PASSWORD}
+      MONGO_URI: mongodb://database:27017
+    depends_on:
+      mqtt: { condition: service_healthy }
+      database: { condition: service_healthy }
+
+volumes:
+  mqtt-data:
+  mongo-data:
