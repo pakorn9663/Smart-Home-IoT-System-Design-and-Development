@@ -1,1 +1,0 @@
-# Smart-Home-IoT-System-Design-and-Development
